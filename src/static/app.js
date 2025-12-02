@@ -68,6 +68,34 @@ document.addEventListener("DOMContentLoaded", () => {
 
         li.appendChild(avatar);
         li.appendChild(emailSpan);
+
+        // delete/unregister button
+        const del = document.createElement('button');
+        del.className = 'participant-delete';
+        del.title = 'Unregister participant';
+        del.textContent = '✖';
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const url = `/activities/${encodeURIComponent(name)}/unregister?email=${encodeURIComponent(email)}`;
+          fetch(url, { method: 'DELETE' })
+            .then(async res => {
+              const body = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(body.detail || body.message || 'Could not unregister');
+              showMessage('success', body.message || 'Unregistered successfully.');
+              // refresh participants list for this activity
+              return fetch('/activities');
+            })
+            .then(res => res && res.ok ? res.json() : null)
+            .then(data => {
+              if (data) updateParticipantsUI(name, data[name] && data[name].participants);
+            })
+            .catch(err => {
+              showMessage('error', err.message || 'Error unregistering participant');
+              console.error(err);
+            });
+        });
+
+        li.appendChild(del);
         ul.appendChild(li);
       });
     } else {
@@ -85,7 +113,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Update participants list for an activity card
   function updateParticipantsUI(activityName, participants) {
-    const card = document.querySelector(`.activity-card[data-activity="${CSS.escape(activityName)}"]`);
+    // Find the activity card by matching the dataset value (avoids relying on CSS.escape)
+    const cards = document.querySelectorAll('.activity-card');
+    let card = null;
+    cards.forEach(c => {
+      if (c.dataset.activity === activityName) card = c;
+    });
     if (!card) return;
     const ul = card.querySelector(".participants-list");
     ul.innerHTML = "";
@@ -108,6 +141,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
       li.appendChild(avatar);
       li.appendChild(emailSpan);
+
+      const del = document.createElement('button');
+      del.className = 'participant-delete';
+      del.title = 'Unregister participant';
+      del.textContent = '✖';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const url = `/activities/${encodeURIComponent(activityName)}/unregister?email=${encodeURIComponent(email)}`;
+        fetch(url, { method: 'DELETE' })
+          .then(async res => {
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.detail || body.message || 'Could not unregister');
+            showMessage('success', body.message || 'Unregistered successfully.');
+            return fetch('/activities');
+          })
+          .then(res => res && res.ok ? res.json() : null)
+          .then(data => {
+            if (data) updateParticipantsUI(activityName, data[activityName] && data[activityName].participants);
+          })
+          .catch(err => {
+            showMessage('error', err.message || 'Error unregistering participant');
+            console.error(err);
+          });
+      });
+      li.appendChild(del);
       ul.appendChild(li);
     });
   }
